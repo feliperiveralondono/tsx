@@ -1,0 +1,297 @@
+<div class="gantt-root">
+  <div class="gantt-toolbar">
+    <div class="view-mode-group">
+      @for (mode of ['DAY','WEEK','MONTH','QUARTER']; track mode) {
+        <button class="vm-btn"
+          [class.active]="filters().viewMode === mode"
+          (click)="setViewMode(mode)">
+          {{ mode === 'DAY' ? 'Día'
+           : mode === 'WEEK' ? 'Semana'
+           : mode === 'MONTH' ? 'Mes'
+           : 'Trimestre' }}
+        </button>
+      }
+    </div>
+
+    <div class="toolbar-filters">
+      <label class="filter-check">
+        <p-checkbox
+          [(ngModel)]="showWeekends"
+          [binary]="true"
+          (onChange)="toggleWeekends()" />
+        Fines de semana
+      </label>
+
+      <label class="filter-check">
+        <p-checkbox
+          [(ngModel)]="hideCompleted"
+          [binary]="true"
+          (onChange)="toggleHideCompleted()" />
+        Ocultar completadas
+      </label>
+    </div>
+
+    <div class="toolbar-actions">
+      <p-button icon="pi pi-crosshairs" label="Hoy"
+        severity="secondary" size="small"
+        (onClick)="scrollToToday()" />
+      <p-button icon="pi pi-download" label="Exportar CSV"
+        severity="secondary" size="small"
+        (onClick)="exportCsv()" />
+    </div>
+  </div>
+
+  <div class="gantt-body">
+    <div class="gantt-left-panel">
+      <div class="gantt-left-header">
+        <span class="col-title-label">Nombre</span>
+        <span class="col-dates-label">Fechas</span>
+      </div>
+
+      <div class="gantt-rows-panel" #rowsPanel>
+        @for (row of visibleRows(); track trackById($index, row); let i = $index) {
+          <div class="gantt-row-label"
+               [class.row-type-sprint]="row.type === 'SPRINT'"
+               [style.height.px]="ROW_HEIGHT_PX">
+            <div class="row-name-cell"
+                 [style.padding-left.px]="getRowIndent(row) + 8">
+              @if (hasChildren(row)) {
+                <button class="toggle-btn"
+                  (click)="toggleRow(row.id); $event.stopPropagation()">
+                  <i [class]="row.isCollapsed
+                    ? 'pi pi-chevron-right'
+                    : 'pi pi-chevron-down'">
+                  </i>
+                </button>
+              } @else {
+                <span class="toggle-spacer"></span>
+              }
+
+              <i [class]="getTypeIcon(row.type)"
+                 [style.color]="row.color"
+                 class="row-type-icon pi"></i>
+
+              <span class="row-title"
+                    [pTooltip]="row.title"
+                    tooltipPosition="top">
+                {{ row.title }}
+              </span>
+            </div>
+
+            <div class="row-meta-cell">
+              @if (row.assigneeName) {
+                <div class="row-avatar"
+                     [pTooltip]="row.assigneeName"
+                     tooltipPosition="top">
+                  {{ getInitials(row.assigneeName) }}
+                </div>
+              }
+              <span class="row-dates-text">
+                {{ row.startDate | date:'dd/MM' }}
+                – {{ row.endDate | date:'dd/MM' }}
+              </span>
+            </div>
+          </div>
+
+          <div class="row-separator"></div>
+        }
+      </div>
+    </div>
+
+    <div class="gantt-canvas-wrapper" #ganttCanvas>
+      <div class="gantt-time-header" id="gantt-time-header"
+           [style.width.px]="totalCanvasWidth()">
+        <div class="time-header-top">
+          @for (group of timeHeaderGroups(); track group.label) {
+            <div class="time-header-group"
+                 [style.width.px]="group.widthPx">
+              {{ group.label }}
+            </div>
+          }
+        </div>
+
+        <div class="time-header-bottom">
+          @for (col of timeColumns(); track col.date.getTime()) {
+            <div class="time-col-header"
+                 [style.width.px]="col.widthPx"
+                 [class.col-today]="isToday(col.date)"
+                 [class.col-weekend]="isWeekend(col.date) && filters().viewMode === 'DAY'">
+              {{ col.label }}
+            </div>
+          }
+        </div>
+      </div>
+
+      <svg class="gantt-svg"
+           [attr.width]="totalCanvasWidth()"
+           [attr.height]="visibleRows().length * ROW_HEIGHT_PX">
+        @for (row of visibleRows(); track trackById($index, row); let i = $index) {
+          <rect
+            x="0"
+            [attr.y]="i * ROW_HEIGHT_PX"
+            [attr.width]="totalCanvasWidth()"
+            [attr.height]="ROW_HEIGHT_PX - 0.5"
+            [attr.fill]="i % 2 === 0 ? 'var(--c-surface)' : 'var(--c-bg)'"
+            opacity="1" />
+        }
+
+        @for (col of timeColumns(); track col.date.getTime(); let ci = $index) {
+          <line
+            [attr.x1]="getColumnX(ci)"
+            [attr.y1]="0"
+            [attr.x2]="getColumnX(ci)"
+            [attr.y2]="visibleRows().length * ROW_HEIGHT_PX"
+            stroke="var(--c-border)"
+            stroke-width="0.5" />
+
+          @if (isWeekend(col.date) && filters().viewMode === 'DAY' && filters().showWeekends) {
+            <rect
+              [attr.x]="getColumnX(ci)"
+              y="0"
+              [attr.width]="col.widthPx"
+              [attr.height]="visibleRows().length * ROW_HEIGHT_PX"
+              fill="var(--c-bg)"
+              opacity="0.6" />
+          }
+        }
+
+        <line
+          [attr.x1]="todayOffsetX()"
+          y1="0"
+          [attr.x2]="todayOffsetX()"
+          [attr.y2]="visibleRows().length * ROW_HEIGHT_PX"
+          stroke="var(--c-primary)"
+          stroke-width="1.5"
+          stroke-dasharray="4 3"
+          opacity="0.7" />
+
+        <polygon
+          [attr.points]="getTodayDiamondPoints()"
+          fill="var(--c-primary)" />
+
+        @for (dep of dependencyPaths(); track dep.fromId + dep.toId) {
+          <path
+            [attr.d]="dep.path"
+            fill="none"
+            stroke="rgba(99,102,241,0.4)"
+            stroke-width="1.5"
+            stroke-dasharray="5 3"
+            marker-end="url(#arrowhead)" />
+        }
+
+        <defs>
+          <marker id="arrowhead" markerWidth="8" markerHeight="6"
+                  refX="8" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="rgba(99,102,241,0.4)" />
+          </marker>
+        </defs>
+
+        @for (row of visibleRows(); track trackById($index, row); let i = $index) {
+          @let pos = barPositions().get(row.id);
+          @if (pos && pos.width > 0) {
+            <rect
+              [attr.x]="pos.x"
+              [attr.y]="i * ROW_HEIGHT_PX + 10"
+              [attr.width]="pos.width"
+              [attr.height]="row.type === 'SPRINT' ? 8 : 20"
+              rx="6"
+              [attr.fill]="row.color"
+              opacity="0.2" />
+
+            <rect
+              [attr.x]="pos.x"
+              [attr.y]="i * ROW_HEIGHT_PX + 10"
+              [attr.width]="pos.width * (row.progress / 100)"
+              [attr.height]="row.type === 'SPRINT' ? 8 : 20"
+              rx="6"
+              [attr.fill]="row.color"
+              opacity="0.9"
+              class="gantt-bar"
+              (mouseenter)="onBarHover($event, row)"
+              (mouseleave)="onBarLeave()"
+              style="cursor: pointer;" />
+
+            @if (pos.width > 60) {
+              <text
+                [attr.x]="pos.x + 8"
+                [attr.y]="i * ROW_HEIGHT_PX + 24"
+                font-size="10"
+                fill="white"
+                font-family="DM Sans, system-ui, sans-serif">
+                {{ row.progress }}%
+              </text>
+            }
+
+            @if (row.type === 'SPRINT') {
+              <polygon
+                [attr.points]="getMilestonePoints(pos.x, i)"
+                [attr.fill]="row.color" />
+            }
+          }
+        }
+      </svg>
+    </div>
+  </div>
+
+  <div class="gantt-legend">
+    <span class="legend-title">Leyenda:</span>
+    @for (item of legendItems; track item.label) {
+      <div class="legend-item">
+        <span class="legend-dot" [style.background]="item.color"></span>
+        <span class="legend-label">{{ item.label }}</span>
+      </div>
+    }
+    <div class="legend-item">
+      <span class="legend-line"></span>
+      <span class="legend-label">Hoy</span>
+    </div>
+    <div class="legend-item">
+      <span class="legend-dash"></span>
+      <span class="legend-label">Dependencia</span>
+    </div>
+  </div>
+
+  @if (tooltipVisible()) {
+    <div class="gantt-tooltip"
+         [style.left.px]="tooltipX()"
+         [style.top.px]="tooltipY()">
+      @let t = tooltipData();
+      @if (t) {
+        <div class="tt-title">{{ t.title }}</div>
+        <div class="tt-row">
+          <span>Estado</span>
+          <span>{{ t.status }}</span>
+        </div>
+        <div class="tt-row">
+          <span>Progreso</span>
+          <strong>{{ t.progress }}%</strong>
+        </div>
+        <div class="tt-row">
+          <span>Inicio</span><span>{{ t.start }}</span>
+        </div>
+        <div class="tt-row">
+          <span>Fin</span><span>{{ t.end }}</span>
+        </div>
+        <div class="tt-row">
+          <span>Asignado</span><span>{{ t.assignee }}</span>
+        </div>
+        @if (t.isOverdue) {
+          <div class="tt-overdue">
+            <i class="pi pi-exclamation-triangle"></i>
+            Vencida hace {{ t.daysLeft }} días
+          </div>
+        } @else {
+          <div class="tt-ok">{{ t.daysLeft }} días restantes</div>
+        }
+      }
+    </div>
+  }
+
+  @if (visibleRows().length === 0) {
+    <div class="gantt-empty">
+      <i class="pi pi-calendar"></i>
+      <p>No hay tareas con fechas definidas para mostrar.</p>
+      <span>Asigna fechas de inicio y fin a las tareas del proyecto.</span>
+    </div>
+  }
+</div>

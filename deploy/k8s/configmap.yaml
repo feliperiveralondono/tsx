@@ -1,0 +1,60 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tsx-backend-config
+  namespace: tsx
+  labels:
+    app.kubernetes.io/name: tsx-backend
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/part-of: tsx-tickets
+data:
+  SERVER_PORT: "8080"
+  SPRING_R2DBC_HOST: "tsx-postgresql"
+  SPRING_R2DBC_PORT: "5432"
+  SPRING_R2DBC_DATABASE: "multitenant_db"
+  SPRING_DATA_MONGODB_HOST: "tsx-mongodb"
+  SPRING_DATA_MONGODB_PORT: "27017"
+  SPRING_DATA_MONGODB_DATABASE: "tsx_whatsapp"
+  SPRING_DATA_REDIS_HOST: "tsx-redis"
+  SPRING_DATA_REDIS_PORT: "6379"
+  SPRING_CODEC_MAX_IN_MEMORY_SIZE: "2MB"
+  JWT_EXPIRATION_MS: "86400000"
+  SURVEY_TOKEN_EXPIRATION_SECONDS: "604800"
+  THURNI_API_BASE_URL: "http://tsx-thurni-payroll:8081"
+  THURNI_API_CONNECT_TIMEOUT_MS: "3000"
+  THURNI_API_READ_TIMEOUT_MS: "5000"
+  WHATSAPP_WEBHOOK_VERIFY_TOKEN: "tsx_whatsapp_verify_2024"
+  WHATSAPP_MEDIA_DOWNLOAD_DIRECTORY: "/app/uploads/whatsapp-media"
+  WHATSAPP_RATE_LIMIT_MAX_PER_SECOND: "10"
+  RESILIENCE4J_CIRCUITBREAKER_INSTANCES_THURNI_PAYROLL_BASE_CONFIG: "default"
+  RESILIENCE4J_TIMELIMITER_CONFIGS_DEFAULT_TIMEOUT_DURATION: "5s"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tsx-gateway-config
+  namespace: tsx
+  labels:
+    app.kubernetes.io/name: tsx-gateway
+    app.kubernetes.io/component: gateway
+    app.kubernetes.io/part-of: tsx-tickets
+data:
+  SERVER_PORT: "8080"
+  SPRING_R2DBC_HOST: "tsx-postgresql"
+  SPRING_R2DBC_PORT: "5432"
+  SPRING_R2DBC_DATABASE: "multitenant_db"
+  SPRING_DATA_MONGODB_HOST: "tsx-mongodb"
+  SPRING_DATA_MONGODB_PORT: "27017"
+  SPRING_DATA_MONGODB_DATABASE: "tsx_whatsapp"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tsx-frontend-config
+  namespace: tsx
+  labels:
+    app.kubernetes.io/name: tsx-frontend
+    app.kubernetes.io/component: frontend
+    app.kubernetes.io/part-of: tsx-tickets
+data:
+  API_URL: "/api/v1"

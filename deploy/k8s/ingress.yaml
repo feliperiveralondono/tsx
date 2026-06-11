@@ -1,0 +1,109 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tsx-ingress
+  namespace: tsx
+  labels:
+    app.kubernetes.io/name: tsx-ingress
+    app.kubernetes.io/component: ingress
+    app.kubernetes.io/part-of: tsx-tickets
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "60s"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "60s"
+    nginx.ingress.kubernetes.io/proxy-buffering: "on"
+    nginx.ingress.kubernetes.io/proxy-buffer-size: "8k"
+    nginx.ingress.kubernetes.io/websocket-services: "tsx-gateway"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - "*.tsx-tickets.com"
+        - "tsx-tickets.com"
+      secretName: tsx-tickets-tls
+  rules:
+    - host: "tsx-tickets.com"
+      http:
+        paths:
+          - pathType: Prefix
+            path: "/api"
+            backend:
+              service:
+                name: tsx-gateway
+                port:
+                  number: 8080
+          - pathType: Prefix
+            path: "/ws"
+            backend:
+              service:
+                name: tsx-gateway
+                port:
+                  number: 8080
+          - pathType: Prefix
+            path: "/"
+            backend:
+              service:
+                name: tsx-frontend
+                port:
+                  number: 80
+
+    - host: "*.tsx-tickets.com"
+      http:
+        paths:
+          - pathType: Prefix
+            path: "/api"
+            backend:
+              service:
+                name: tsx-gateway
+                port:
+                  number: 8080
+          - pathType: Prefix
+            path: "/ws"
+            backend:
+              service:
+                name: tsx-gateway
+                port:
+                  number: 8080
+          - pathType: Prefix
+            path: "/"
+            backend:
+              service:
+                name: tsx-frontend
+                port:
+                  number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: tsx-network-policy
+  namespace: tsx
+  labels:
+    app.kubernetes.io/part-of: tsx-tickets
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+      ports:
+        - port: 8080
+        - port: 80
+  egress:
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - port: 5432
+        - port: 27017
+        - port: 6379
+        - port: 443
+        - port: 80
+        - port: 8080

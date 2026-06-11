@@ -1,0 +1,63 @@
+server:
+  port: 8081
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: tsx-gateway
+
+  cloud:
+    gateway:
+      x-forwarded:
+        for-enabled: true
+        host-enabled: true
+        proto-enabled: true
+      routes:
+        - id: tsx-backend
+          uri: http://localhost:8080
+          predicates:
+            - Path=/**
+          filters:
+            - PreserveHostHeader
+
+  r2dbc:
+    url: r2dbc:postgresql://localhost:5432/multitenant_db
+    username: user
+    password: password
+
+  data:
+    mongodb:
+      uri: mongodb://localhost:27017/tsx_audit
+
+  cache:
+    type: caffeine
+    caffeine:
+      spec: maximumSize=1000,expireAfterWrite=5m
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: when-authorized
+      probes:
+        enabled: true
+      group:
+        liveness:
+          include: livenessState,ping
+        readiness:
+          include: readinessState,ping
+
+app:
+  gateway:
+    domain-suffixes:
+      - .tsxsoftlond.com
+      - .tsx.app
+
+logging:
+  level:
+    com.tusistema.gateway: INFO
+    org.springframework.cloud.gateway: INFO

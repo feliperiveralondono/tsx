@@ -1,0 +1,25 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: tsx
+
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - secrets.yaml
+  - ingress.yaml
+  - ../backend/deployment.yaml
+  - ../frontend/deployment.yaml
+  - ../gateway/deployment.yaml
+
+commonLabels:
+  environment: production
+  managed-by: kustomize
+
+images:
+  - name: tsx/backend
+    newName: ghcr.io/tusistema/tsx-backend
+  - name: tsx/frontend
+    newName: ghcr.io/tusistema/tsx-frontend
+  - name: tsx/gateway
+    newName: ghcr.io/tusistema/tsx-gateway

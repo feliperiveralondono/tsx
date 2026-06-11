@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tsx
+  labels:
+    name: tsx
+    environment: production
+    app.kubernetes.io/name: tsx
+    app.kubernetes.io/part-of: tsx-tickets
